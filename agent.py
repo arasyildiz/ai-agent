@@ -2,6 +2,8 @@ import anthropic, os, dotenv, requests
 
 dotenv.load_dotenv()
 claude_api_key = os.getenv("ANTHROPIC_API_KEY")
+weather_api_key = os.getenv("OPENWEATHER_API_KEY")
+
 client = anthropic.Anthropic(api_key=claude_api_key)
 
 tools = [
@@ -18,17 +20,33 @@ tools = [
             },
         "required": ["ifade"]
         }
+    },
+    {
+        "name": "hava_durumu",
+        "description": "Hava durumu hakkında bilgi verir, güneşli bulutlu vs.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "sehir": {
+                    "type": "string",
+                    "description": "Hava durumu kontrol edilecek il ingilizcesi. Örnek: 'london'"
+                }
+            },
+        "required": ["sehir"]
+        }
     }
 ]
 
 def agent(mesaj):
     response = sendClaude(mesaj)
-    print(response)
 
     if response.stop_reason == "tool_use":
         tool_block = response.content[0]
 
-        sonuc = hesap_makinesi(tool_block.input["ifade"])
+        if tool_block.name == "hesap_makinesi":
+            sonuc = hesap_makinesi(tool_block.input["ifade"])
+        elif tool_block.name == "hava_durumu":
+            sonuc = hava_durumu(tool_block.input["sehir"])
 
         response2 = client.messages.create(
             model="claude-haiku-4-5-20251001",
@@ -53,4 +71,14 @@ def hesap_makinesi(ifade):
     sonuc = eval(ifade)
     return str(sonuc)
 
-print(agent("Bugün çok güzel bir hava var"))
+def hava_durumu(sehir):
+    try:
+        url = f"https://api.openweathermap.org/data/2.5/weather?q={sehir}&appid={weather_api_key}&units=metric"
+        response = requests.get(url)
+        data = response.json()
+        return str(data)
+    except Exception as e:
+        print(e)
+
+
+print(agent("Şuan londrada hava nasıl?"))
