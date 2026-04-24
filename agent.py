@@ -5,6 +5,7 @@ claude_api_key = os.getenv("ANTHROPIC_API_KEY")
 weather_api_key = os.getenv("OPENWEATHER_API_KEY")
 
 client = anthropic.Anthropic(api_key=claude_api_key)
+messages = []
 
 tools = [
     {
@@ -38,7 +39,8 @@ tools = [
 ]
 
 def agent(mesaj):
-    response = sendClaude(mesaj)
+    messages.append({"role": "user", "content": mesaj})
+    response = sendClaude()
 
     if response.stop_reason == "tool_use":
         tool_block = response.content[0]
@@ -52,19 +54,19 @@ def agent(mesaj):
             model="claude-haiku-4-5-20251001",
             max_tokens=2000,
             tools=tools,
-            messages=[
-                {"role": "user", "content": mesaj},
+            messages=messages + [
                 {"role": "assistant", "content": response.content},
                 {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tool_block.id, "content": sonuc}]}
             ]
         )
+        messages.append({"role": "assistant", "content": response2.content[0].text})
         return response2.content[0].text
     else:
+        messages.append({"role": "assistant", "content": response.content[0].text})
         return response.content[0].text
 
-
-def sendClaude(data):
-    response = client.messages.create(model="claude-haiku-4-5-20251001", max_tokens=2000, tools=tools, messages=[{"role":"user", "content": data}] )
+def sendClaude():
+    response = client.messages.create(model="claude-haiku-4-5-20251001", max_tokens=2000, tools=tools, messages=messages )
     return response
 
 def hesap_makinesi(ifade):
@@ -80,5 +82,9 @@ def hava_durumu(sehir):
     except Exception as e:
         print(e)
 
-
-print(agent("Şuan londrada hava nasıl?"))
+while True:
+    mesaj = input("Sen : ")
+    if mesaj.lower() == "quit":
+        break
+    cevap = agent(mesaj)
+    print(f"Agent : {cevap} \n")
